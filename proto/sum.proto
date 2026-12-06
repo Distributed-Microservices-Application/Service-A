@@ -1,0 +1,20 @@
+syntax = "proto3";
+
+package sum;
+
+option go_package = "example.com/service-a/gen/sum;sum";
+
+// Calculator exposes simple arithmetic operations.
+service Calculator {
+  // Add returns the sum of two numbers.
+  rpc Add(AddRequest) returns (AddResponse);
+}
+
+message AddRequest {
+  int64 a = 1;
+  int64 b = 2;
+}
+
+message AddResponse {
+  int64 result = 1;
+}
