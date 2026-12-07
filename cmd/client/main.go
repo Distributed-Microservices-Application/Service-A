@@ -14,7 +14,7 @@ import (
 )
 
 func main() {
-	addr := flag.String("addr", "localhost:50051", "server address")
+	addr := flag.String("addr", envOr("SERVICE_A_ADDR", "localhost:50051"), "server address")
 	timeout := flag.Duration("timeout", 5*time.Second, "request timeout")
 	flag.Parse()
 
@@ -51,4 +51,11 @@ func main() {
 	}
 
 	fmt.Printf("%d + %d = %d\n", a, b, resp.GetResult())
+}
+
+func envOr(key, fallback string) string {
+	if value := os.Getenv(key); value != "" {
+		return value
+	}
+	return fallback
 }
