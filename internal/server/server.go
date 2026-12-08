@@ -8,7 +8,7 @@ import (
 	"google.golang.org/grpc/status"
 )
 
-// Adder records an amount in Service-B.
+// Adder records a computed sum.
 type Adder interface {
 	Add(ctx context.Context, amount int64) error
 }
@@ -24,12 +24,12 @@ func New(adder Adder) *Service {
 	return &Service{adder: adder}
 }
 
-// Add returns the sum of the two numbers and forwards it to Service-B.
+// Add returns the sum of the two numbers and publishes it for downstream processing.
 func (s *Service) Add(ctx context.Context, req *sum.AddRequest) (*sum.AddResponse, error) {
 	result := req.GetA() + req.GetB()
 
 	if err := s.adder.Add(ctx, result); err != nil {
-		return nil, status.Errorf(codes.Unavailable, "failed to store sum in service-b: %v", err)
+		return nil, status.Errorf(codes.Unavailable, "failed to publish sum: %v", err)
 	}
 
 	return &sum.AddResponse{Result: result}, nil

@@ -1,11 +1,12 @@
 # Service-A
 
 A minimal gRPC service in Go. The client sends two integers, Service-A returns
-their sum **and forwards that sum to Service-B**, which adds it to a running
-total stored in PostgreSQL. Requires Go 1.26+ (see `go.mod`).
+their sum **and publishes that sum to Kafka**. Service-B consumes the Kafka
+messages and adds them to a running total stored in PostgreSQL. Requires Go
+1.26+ (see `go.mod`).
 
 ```
-client ──gRPC──▶ Service-A ──HTTP POST /add──▶ Service-B
+client ──gRPC──▶ Service-A ──Kafka(topic: service-a.sums)──▶ Service-B ──▶ PostgreSQL
 ```
 
 ## Layout
@@ -37,23 +38,24 @@ See [`../Docker-Compose/README.md`](../Docker-Compose/README.md) for details.
 
 ## Run locally
 
-Start Service-B (and its PostgreSQL) first, or point `SERVICE_B_URL` at a
-running instance. Then:
+Start Kafka (and Service-B + PostgreSQL, if you want the sum to be applied)
+first, then run Service-A:
 
 ```bash
-go run ./cmd/server                 # listens on :50051
+go run ./cmd/server                 # listens on :50051, publishes to Kafka
 go run ./cmd/client 5 7             # prints: 5 + 7 = 12
 ```
 
-Service-A returns an error to the gRPC caller if Service-B cannot be reached,
-so a successful response means the sum was stored.
+Service-A returns an error to the gRPC caller if the sum cannot be published to
+Kafka, so a successful response means the sum was accepted by Kafka.
 
 Configuration:
 
 | Flag             | Environment      | Default                  |
 | ---------------- | ---------------- | ------------------------ |
 | `-addr`          | `LISTEN_ADDR`    | `:50051`                 |
-| `-service-b-url` | `SERVICE_B_URL`  | `http://localhost:3000`  |
+| `-kafka-brokers` | `KAFKA_BROKERS`  | `localhost:9092`         |
+| `-kafka-topic`   | `KAFKA_TOPIC`    | `service-a.sums`         |
 
 The client accepts `-addr` (default `localhost:50051`, or `SERVICE_A_ADDR` when
 set) and `-timeout` (default `5s`). Use `--` before negative numbers so they are
@@ -67,11 +69,12 @@ Build the server image (the default target):
 docker build -t service-a:latest .
 ```
 
-Run the server container, pointing it at Service-B:
+Run the server container, pointing it at Kafka:
 
 ```bash
 docker run --rm -p 50051:50051 \
-  -e SERVICE_B_URL=http://host.docker.internal:3000 \
+  -e KAFKA_BROKERS=host.docker.internal:9092 \
+  -e KAFKA_TOPIC=service-a.sums \
   service-a:latest
 ```
 
