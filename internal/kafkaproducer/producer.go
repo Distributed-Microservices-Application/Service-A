@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"strconv"
 	"strings"
 	"time"
 
@@ -41,26 +40,22 @@ func New(brokers []string, topic string) *Producer {
 	}
 }
 
-// Add publishes amount to Kafka as a JSON message.
-//
-// The amount is encoded as a decimal string so values outside JavaScript's
-// safe-integer range survive the round trip without losing precision.
-func (p *Producer) Add(ctx context.Context, amount int64) error {
+// PublishAmount publishes an already-validated decimal amount string to Kafka.
+func (p *Producer) PublishAmount(ctx context.Context, amount string) error {
 	payload, err := json.Marshal(struct {
 		Number string `json:"number"`
-	}{Number: strconv.FormatInt(amount, 10)})
+	}{Number: amount})
 	if err != nil {
 		return fmt.Errorf("encode kafka message: %w", err)
 	}
 
 	err = p.writer.WriteMessages(ctx, kafka.Message{
-		Key:   []byte(strconv.FormatInt(amount, 10)),
+		Key:   []byte(amount),
 		Value: payload,
 	})
 	if err != nil {
 		return fmt.Errorf("publish sum to kafka: %w", err)
 	}
-
 	return nil
 }
 
